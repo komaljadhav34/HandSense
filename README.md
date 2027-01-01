@@ -37,7 +37,7 @@ counts the raised fingers **frame by frame**. It offers two recognition approach
 
 ## ✨ Highlights
 
-- **Live in the browser, free.** The project's own Python + OpenCV pipeline runs client-side through **Pyodide (WebAssembly)** in a Web Worker. It is hosted on GitHub Pages with no server, and the video stays on the user's device. In the automated browser test it takes **about 6 ms per frame**.
+- **Live in the browser, free.** The project's own Python + OpenCV pipeline runs client-side through **Pyodide (WebAssembly)** in a Web Worker. It is hosted on GitHub Pages with no server, and the video stays on the user's device. In automated browser tests it took **6 – 18 ms per frame** (local build and the live site).
 - **Real-time** processing at the webcam's frame rate, with a live outline, fingertip markers and a count that stays steady.
 - **Tells a fist (0) from one finger (1)** with a palm-circle test based on a distance transform. Plain convexity-defect counters can't.
 - **Scale-aware finger detection.** Valley depth is measured relative to hand size, so counting works near or far from the camera.
@@ -265,7 +265,8 @@ writes **synthetic videos**, so everything runs without a camera:
 
 ```bash
 pip install playwright
-python tests/browser_e2e.py            # uses Microsoft Edge; --channel chrome for Chrome
+python tests/browser_e2e.py            # local build in Microsoft Edge; --channel chrome for Chrome
+python tests/browser_e2e.py --url https://komaljadhav34.github.io/HandSense/   # the live site
 ```
 
 **CI/CD:** every push runs the fast suite on GitHub Actions (Windows) and, on `main`, publishes the live demo to GitHub Pages.

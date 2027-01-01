@@ -5,6 +5,7 @@ that the in-browser Pyodide pipeline reports the expected finger counts.
 
     pip install playwright
     python tests/browser_e2e.py [--channel msedge|chrome] [--headed] [--screenshot out.png]
+    python tests/browser_e2e.py --url https://komaljadhav34.github.io/HandSense/   # test the deployed site
 """
 from __future__ import annotations
 
@@ -62,15 +63,21 @@ def main() -> int:
     ap.add_argument("--channel", default="msedge")
     ap.add_argument("--headed", action="store_true")
     ap.add_argument("--screenshot")
+    ap.add_argument("--url", help="test a deployed site instead of a local build")
     args = ap.parse_args()
     from playwright.sync_api import sync_playwright
 
     tmp = Path(tempfile.mkdtemp(prefix="handsense_e2e_"))
     y4m = tmp / "hand.y4m"
     write_y4m(y4m)
-    site = build(tmp / "_site")
-    srv, port = serve(site)
-    url = f"http://127.0.0.1:{port}/index.html"
+    srv = None
+    if args.url:
+        url = args.url
+    else:
+        site = build(tmp / "_site")
+        srv, port = serve(site)
+        url = f"http://127.0.0.1:{port}/index.html"
+    print(f"[e2e] testing {url}")
     errors: list[str] = []
 
     with sync_playwright() as p:
@@ -106,7 +113,8 @@ def main() -> int:
             time.sleep(0.1)
         stats = page.inner_text("#stats")
         browser.close()
-    srv.shutdown()
+    if srv:
+        srv.shutdown()
 
     print("[e2e] stats:", stats)
     expected = [str(n) for n in SEQUENCE]
