@@ -142,3 +142,4 @@ footer {
   .tag { display: none; }
 }
 button[aria-pressed="true"] kbd { color: inherit; background: transparent; border-color: currentColor; }
+.count.empty { font-weight: 300; opacity: .45; }

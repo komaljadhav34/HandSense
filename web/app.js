@@ -70,12 +70,11 @@ async function startCamera() {
     return;
   }
   $("startBtn").disabled = true;
+  $("overlay").hidden = false;
+  $("state").className = "state";
   $("loadText").textContent = "Waiting for camera permission...";
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: { ideal: W }, height: { ideal: H }, facingMode: "user" },
-      audio: false,
-    });
+    const stream = await openCamera();
     const video = document.createElement("video");
     video.playsInline = true;
     video.muted = true;
@@ -96,11 +95,32 @@ async function startCamera() {
   } catch (err) {
     $("startBtn").disabled = false;
     const name = err && err.name;
-    showError(name === "NotAllowedError" ? "Camera permission was denied. Allow it in the address bar and try again."
+    showError(name === "NotAllowedError" ? "Camera permission was denied. Click the camera icon in the address bar, allow access, then try again."
             : name === "NotFoundError" ? "No camera was found on this device."
-            : name === "NotReadableError" ? "The camera is in use by another application."
+            : name === "NotReadableError" ? "Your camera is being used by another app (e.g. Teams, Zoom, the Camera app or another browser tab). Close it, then click Try again."
+            : name === "OverconstrainedError" ? "Your camera does not support the requested video mode."
             : "Could not start the camera: " + (err && err.message || err));
+    $("startBtn").textContent = "Try again";
     $("startBtn").disabled = false;
+  }
+}
+
+// Windows often releases a camera a moment after another app lets go of it,
+// so retry "device busy" errors a few times before reporting them.
+async function openCamera(retries = 3) {
+  const constraints = {
+    video: { width: { ideal: W }, height: { ideal: H }, facingMode: "user" },
+    audio: false,
+  };
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await navigator.mediaDevices.getUserMedia(constraints);
+    } catch (err) {
+      const busy = err && (err.name === "NotReadableError" || err.name === "AbortError");
+      if (!busy || attempt >= retries) throw err;
+      $("loadText").textContent = `Camera busy, retrying (${attempt + 1}/${retries})...`;
+      await new Promise((r) => setTimeout(r, 800));
+    }
   }
 }
 
@@ -152,15 +172,16 @@ function onResult(r, mask) {
   const countEl = $("count"), stateEl = $("state");
   $("thr").textContent = r.threshold;
   if (r.phase === "calibrating") {
-    countEl.textContent = "-"; countEl.dataset.count = "";
+    setEmpty(countEl);
     stateEl.textContent = `Learning background ${Math.round(r.progress * 100)}%`;
     stateEl.className = "state warn";
   } else if (r.phase === "no_hand") {
-    countEl.textContent = "-"; countEl.dataset.count = "";
+    setEmpty(countEl);
     stateEl.textContent = "Show your hand in the box";
     stateEl.className = "state";
   } else {
     countEl.textContent = r.count; countEl.dataset.count = r.count;
+    countEl.classList.remove("empty");
     stateEl.textContent = "Hand detected";
     stateEl.className = "state good";
   }
@@ -170,6 +191,10 @@ function onResult(r, mask) {
   const avg = state.procTimes.reduce((a, b) => a + b, 0) / state.procTimes.length;
   $("stats").textContent = `${state.fps.toFixed(1)} FPS processed · ${avg.toFixed(1)} ms/frame`
     + (state.cameraFps ? ` · camera ${state.cameraFps} FPS` : "");
+}
+
+function setEmpty(el) {
+  el.textContent = "–"; el.dataset.count = ""; el.classList.add("empty");
 }
 
 function drawMask(mask, r) {
