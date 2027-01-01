@@ -56,3 +56,6 @@ desktop.ini
 
 # ── Claude Code local settings ────────────────────────────────────────────────
 .claude/settings.local.json
+
+# Built live-demo site
+_site/

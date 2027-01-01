@@ -49,9 +49,7 @@ def test_resolution_change_refits_roi_and_recalibrates():
 
 @pytest.mark.parametrize("w,h", [(320, 240), (1280, 720)])
 def test_counts_at_other_resolutions(w, h):
-    s = Settings()
-    s.min_contour_area = int(s.min_contour_area * (w / 640) * (h / 480))
-    s.min_defect_depth_px *= w / 640
+    s = Settings()                      # no manual tuning: pipeline scales thresholds
     p = HandPipeline(s)
     bg = background_frame()
     for i in range(s.bg_frames):

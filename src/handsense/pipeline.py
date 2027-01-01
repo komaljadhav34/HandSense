@@ -1,7 +1,7 @@
 """Stateful per-frame processing shared by the live app and tests."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 import numpy as np
@@ -36,6 +36,7 @@ class HandPipeline:
         self.classifier = classifier
         self._frame_size: tuple[int, int] | None = None
         self.roi: ROI | None = None
+        self._scaled = self.s          # pixel thresholds adapted to the fitted ROI
 
     # ── controls ──────────────────────────────────────────────────────────────
     def reset(self) -> None:
@@ -56,6 +57,12 @@ class HandPipeline:
             # first frame or resolution change -> refit ROI and re-learn
             self._frame_size = (w, h)
             self.roi = fit_roi(self.s.roi, w, h)
+            # Pixel-based thresholds are authored for the 300x300 reference ROI;
+            # scale them so low/high-resolution cameras behave the same.
+            k = self.roi.width / self.s.roi.width
+            self._scaled = replace(self.s,
+                                   min_contour_area=max(1, int(self.s.min_contour_area * k * k)),
+                                   min_defect_depth_px=self.s.min_defect_depth_px * k)
             self.reset()
         roi = self.roi
         gray = preprocess_roi(frame, roi, self.s.blur_kernel)
@@ -65,13 +72,13 @@ class HandPipeline:
             return FrameResult("calibrating", roi, progress=self.background.progress)
 
         seg = segment_hand(gray, self.background, self.threshold,
-                           self.s.min_contour_area, self.s.morph_kernel)
+                           self._scaled.min_contour_area, self.s.morph_kernel)
         if seg is None:
             self.smoother.clear()
             return FrameResult("no_hand", roi)
 
         mask, contour = seg
-        raw = count_fingers(contour, mask, self.s)
+        raw = count_fingers(contour, mask, self._scaled)
         res = FrameResult("hand", roi, mask=mask, contour=contour, raw=raw,
                           count=self.smoother.update(raw.count))
         if self.classifier is not None:

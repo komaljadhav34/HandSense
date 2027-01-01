@@ -4,13 +4,16 @@
 
 ### Real-time finger counting and gesture recognition with computer vision
 
-**Classical geometry for fast counting with no model · an optional CNN you train on your own gestures · tested, packaged and driven from the command line**
+**Classical geometry for fast counting with no model · an optional CNN you train on your own gestures · runs in the browser via WebAssembly · tested and packaged**
+
+### 👉 [**Try the live demo**](https://komaljadhav34.github.io/HandSense/) : no install, runs in your browser, and your camera never leaves your device
 
 [![Python](https://img.shields.io/badge/Python-3.10%E2%80%933.13-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![OpenCV](https://img.shields.io/badge/OpenCV-4.x%20%7C%205.x-5C3EE8?logo=opencv&logoColor=white)](https://opencv.org/)
 [![TensorFlow](https://img.shields.io/badge/TensorFlow-Keras%203-FF6F00?logo=tensorflow&logoColor=white)](https://www.tensorflow.org/)
 [![Tests](https://img.shields.io/badge/tests-87%20passing-brightgreen?logo=pytest&logoColor=white)](#-testing)
-[![Code style](https://img.shields.io/badge/layout-src%20%2B%20pyproject-informational)](#-project-structure)
+[![Live demo](https://img.shields.io/badge/demo-live-ff3d7f?logo=googlechrome&logoColor=white)](https://komaljadhav34.github.io/HandSense/)
+[![Test & deploy](https://github.com/komaljadhav34/HandSense/actions/workflows/pages.yml/badge.svg)](https://github.com/komaljadhav34/HandSense/actions/workflows/pages.yml)
 
 <img src="assets/synthetic_counts.png" width="640" alt="HandSense counting 0 to 5 fingers" />
 
@@ -34,6 +37,7 @@ counts the raised fingers **frame by frame**. It offers two recognition approach
 
 ## ✨ Highlights
 
+- **Live in the browser, free.** The project's own Python + OpenCV pipeline runs client-side through **Pyodide (WebAssembly)** in a Web Worker. It is hosted on GitHub Pages with no server, and the video stays on the user's device. In the automated browser test it takes **about 6 ms per frame**.
 - **Real-time** processing at the webcam's frame rate, with a live outline, fingertip markers and a count that stays steady.
 - **Tells a fist (0) from one finger (1)** with a palm-circle test based on a distance transform. Plain convexity-defect counters can't.
 - **Scale-aware finger detection.** Valley depth is measured relative to hand size, so counting works near or far from the camera.
@@ -52,7 +56,9 @@ counts the raised fingers **frame by frame**. It offers two recognition approach
 | Deep learning | TensorFlow / Keras 3: CNN, `tf.data` pipelines, data augmentation, callbacks |
 | Numerics & plots | NumPy, Matplotlib |
 | Testing | pytest: parametrised, end-to-end and fault-injection tests |
-| Packaging | `pyproject.toml`, `src/` layout, optional extras, console entry points |
+| Web | Pyodide (CPython + OpenCV compiled to WebAssembly), Web Workers, `getUserMedia`, Canvas 2D |
+| Testing | Playwright browser test with a synthetic fake webcam |
+| Packaging & CI/CD | `pyproject.toml`, `src/` layout, optional extras, console entry points, GitHub Actions → GitHub Pages |
 
 ---
 
@@ -72,8 +78,34 @@ flowchart LR
     H --> J
 ```
 
-The live app (`app.py`), the data collector (`collect.py`) and the tests all use the same
-frame-processing code (`pipeline.py`), and every tunable value is defined once in `config.py`.
+The desktop app (`app.py`), the data collector (`collect.py`), the **browser demo** (`web/`) and the
+tests all use the same frame-processing code (`pipeline.py`), and every tunable value is defined once in `config.py`.
+
+---
+
+## 🌐 Live demo
+
+**[https://komaljadhav34.github.io/HandSense/](https://komaljadhav34.github.io/HandSense/)**
+
+<div align="center">
+<img src="assets/web_demo.png" width="720" alt="HandSense live demo in the browser" />
+
+<sub>The live web app in Microsoft Edge, captured during the automated browser test, which feeds a synthetic hand video in as the webcam.</sub>
+</div>
+
+**How it works:** the page loads Pyodide and the project's real `handsense.vision` and
+`handsense.pipeline` modules into a **Web Worker**. Each camera frame is sent to the worker, runs
+through the same Python/OpenCV code as the desktop app, and the result is drawn on a canvas.
+No server and no uploads: hosting is a static GitHub Pages site, deployed by GitHub Actions after the tests pass.
+
+- The first visit downloads about 24 MB (the Python runtime, OpenCV and NumPy); the browser caches it for later visits.
+- Needs a browser with WebAssembly and camera support; tested in Microsoft Edge (Chromium).
+- Geometric mode only: the CNN needs a model you train locally.
+
+Run the demo locally:
+```bash
+python web/build_site.py --serve      # then open http://localhost:8000
+```
 
 ---
 
@@ -226,8 +258,17 @@ writes **synthetic videos**, so everything runs without a camera:
 - **Compatibility:** both the OpenCV 4.x and 5.x output formats
 - **CLI:** real video files run end-to-end; reported counts, exit codes and argument validation
 - **Fault injection:** dead, flaky and unopenable cameras
+- **Resolution independence:** counting at 320×240 and 1280×720 with thresholds scaled automatically
 - **Data tooling:** no overwriting, resuming, lossless square PNG output
 - **End-to-end ML:** collect → train → classify live frames correctly
+- **Browser end-to-end** (`tests/browser_e2e.py`, run separately): Playwright opens the live web app in Edge with a synthetic hand video as a **fake webcam**, and checks that the in-browser pipeline reports the counts 2 → 5 → 0 → 3 → 1 → 4 in order
+
+```bash
+pip install playwright
+python tests/browser_e2e.py            # uses Microsoft Edge; --channel chrome for Chrome
+```
+
+**CI/CD:** every push runs the fast suite on GitHub Actions (Windows) and, on `main`, publishes the live demo to GitHub Pages.
 
 **Verified on:** Windows 11 · Python 3.12.10 · OpenCV 5.1.0 and 4.14.0 · NumPy 2.3.5 · TensorFlow 2.22.1 / Keras 3.16.0.
 
@@ -247,7 +288,13 @@ HandSense/
 │   ├── cnn.py          # model + label-map loading and validation, inference
 │   ├── config.py       # single source of truth for all settings
 │   └── __main__.py     # `python -m handsense`
-├── tests/              # 87 pytest tests + synthetic hand / video generator
+├── web/                # live browser demo (Pyodide + Web Worker + Canvas)
+│   ├── index.html, app.js, style.css
+│   ├── worker.js       # loads Pyodide + OpenCV, runs the pipeline off the UI thread
+│   ├── web_bridge.py   # Python glue: RGBA frames in, JSON results out
+│   └── build_site.py   # assembles the static site into _site/ (local + CI)
+├── tests/              # 87 pytest tests, synthetic hand / video generator, browser E2E
+├── .github/workflows/  # CI: tests, then deploy to GitHub Pages
 ├── assets/             # README images
 ├── pyproject.toml      # metadata, dependencies, extras, entry points, pytest config
 └── README.md
@@ -262,12 +309,13 @@ HandSense/
 - Segmentation relies on brightness differences, so the hand should **contrast with the background**.
 - The background is learned once. Moving the camera or changing the lighting needs a recalibration (`r`).
 - One hand, fingers pointing up; the geometric mode counts up to 5.
-- Tested on Windows only.
+- The desktop app has been tested on Windows only. The web demo has been tested in Microsoft Edge.
 
 **Possible next steps**
 - Adaptive or colour-based background modelling for cluttered scenes
 - Landmark-based hand tracking for orientation-independent counting
-- A CI workflow running the test suite on Windows, macOS and Linux
+- Run CI on macOS and Linux as well
+- Offline support (PWA) so the web demo works without a network after the first visit
 
 <details>
 <summary><b>Troubleshooting</b></summary>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HandSense Live Demo</title>
+  <meta name="description" content="Real-time finger counting in your browser. The HandSense Python + OpenCV pipeline runs locally via WebAssembly; your camera never leaves your device." />
+  <meta property="og:title" content="HandSense Live Demo" />
+  <meta property="og:description" content="Real-time finger counting in the browser with Python + OpenCV compiled to WebAssembly. Private: video never leaves your device." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>✋</text></svg>" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">✋</span>
+      <div>
+        <h1>HandSense</h1>
+        <p class="tag">Real-time finger counting, running entirely in your browser</p>
+      </div>
+    </div>
+    <a class="gh" href="https://github.com/komaljadhav34/HandSense" target="_blank" rel="noopener">View on GitHub</a>
+  </header>
+
+  <main>
+    <section class="stage-wrap">
+      <div class="stage" id="stage">
+        <canvas id="view" width="640" height="480" aria-label="Camera view with finger count overlay"></canvas>
+
+        <div class="overlay" id="overlay">
+          <div class="panel">
+            <div class="spinner" id="spinner" aria-hidden="true"></div>
+            <p id="loadText">Loading...</p>
+            <div class="bar"><div id="loadBar"></div></div>
+            <button id="startBtn" class="primary" disabled>Start camera</button>
+            <p class="fine">🔒 Your video is processed <b>on your device</b>. Nothing is uploaded.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud">
+        <div class="count-card">
+          <span class="label">Fingers</span>
+          <span class="count" id="count" data-count="">-</span>
+          <span class="state" id="state">Loading</span>
+        </div>
+        <div class="controls">
+          <button id="resetBtn" title="Recalibrate background (R)" disabled>↺ Recalibrate <kbd>R</kbd></button>
+          <div class="thr">
+            <button id="thrDown" title="Lower threshold (-)" disabled>−</button>
+            <span>Threshold <b id="thr">25</b></span>
+            <button id="thrUp" title="Raise threshold (+)" disabled>+</button>
+          </div>
+          <button id="maskBtn" title="Show segmentation mask (D)" disabled aria-pressed="false">◐ Mask <kbd>D</kbd></button>
+        </div>
+        <canvas id="mask" width="300" height="300" hidden aria-label="Segmentation mask"></canvas>
+        <p class="stats" id="stats"></p>
+      </div>
+    </section>
+
+    <section class="how">
+      <h2>How to use</h2>
+      <ol>
+        <li><b>Start the camera</b> and keep your hand <b>out of the blue box</b> for about 2 seconds while the background is learned.</li>
+        <li>Put your hand in the box with the fingers pointing <b>up</b> and the wrist entering from the bottom.</li>
+        <li>Works best with a <b>plain background that contrasts with your hand</b> and steady lighting. Press <kbd>R</kbd> after moving the camera or changing the light.</li>
+      </ol>
+
+      <h2>Under the hood</h2>
+      <p>This page runs the project's <b>actual Python code</b> (<code>handsense.vision</code> and
+        <code>handsense.pipeline</code>) with OpenCV and NumPy compiled to WebAssembly by
+        <a href="https://pyodide.org" target="_blank" rel="noopener">Pyodide</a>, inside a Web Worker so the page stays responsive.
+        Each frame goes through background subtraction, morphology, the largest contour, convexity defects and a palm-circle test, and the count is smoothed over 7 frames.</p>
+      <p class="fine">The first visit downloads about 24&nbsp;MB (Python runtime, OpenCV, NumPy), which your browser then caches.</p>
+    </section>
+  </main>
+
+  <footer>
+    <span id="version"></span>
+    <span>Built by <a href="https://github.com/komaljadhav34" target="_blank" rel="noopener">@komaljadhav34</a></span>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
