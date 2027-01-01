@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "handsense"
+dynamic = ["version"]
+description = "Real-time finger counting and gesture recognition with OpenCV (+ optional CNN)"
+readme = "README.md"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "opencv-python>=4.8,<6",   # 4.x and 5.x both supported
+    "numpy>=1.26,<2.4",        # TensorFlow 2.22 fails to import with numpy 2.4+
+]
+
+[project.optional-dependencies]
+cnn = [
+    "tensorflow>=2.16,<2.23",  # ships Keras 3
+    "matplotlib>=3.7",         # training curves
+    "kagglehub>=0.2",          # only for --kaggle downloads
+]
+dev = ["handsense[cnn]", "pytest>=8"]
+
+[project.scripts]
+handsense = "handsense.app:main"
+handsense-collect = "handsense.collect:main"
+handsense-train = "handsense.train:main"
+
+[tool.setuptools.dynamic]
+version = { attr = "handsense.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "tests"]
+markers = ["slow: trains a CNN (needs TensorFlow, ~1 min)"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.pyright]
+extraPaths = ["src", "tests"]
+venvPath = "."
+venv = ".venv"
